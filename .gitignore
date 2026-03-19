@@ -37,3 +37,5 @@ logs/
 .coverage
 htmlcov/
 .pytest_cache/
+README_VI.md
+CHAT_EXPORT_2026-03-19.md

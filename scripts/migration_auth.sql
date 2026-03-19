@@ -27,7 +27,7 @@ EXCEPTION WHEN duplicate_column THEN NULL; END $$;
 -- Make email unique
 DO $$ BEGIN
   ALTER TABLE users ADD CONSTRAINT users_email_unique UNIQUE (email);
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;
 
 -- Create company invites table
 CREATE TABLE IF NOT EXISTS company_invites (

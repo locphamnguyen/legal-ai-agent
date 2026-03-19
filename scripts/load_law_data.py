@@ -7,18 +7,29 @@ Load Vietnamese legal documents into Supabase
 """
 import json
 import re
-import psycopg2
 import uuid
+from pathlib import Path
 from typing import List, Dict, Optional
 
-DB_CONFIG = {
-    "host": os.getenv("SUPABASE_DB_HOST", "localhost"),
-    "port": 5432,
-    "dbname": "postgres",
-    "user": "postgres",
-    "password": os.getenv("SUPABASE_DB_PASSWORD", ""),
-    "sslmode": "require"
-}
+import psycopg2
+from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT_DIR / ".env")
+
+
+def build_db_config() -> dict:
+    return {
+        "host": os.getenv("SUPABASE_DB_HOST", os.getenv("DB_HOST", "localhost")),
+        "port": int(os.getenv("SUPABASE_DB_PORT", os.getenv("DB_PORT", "5432"))),
+        "dbname": os.getenv("DB_NAME", os.getenv("POSTGRES_DB", "postgres")),
+        "user": os.getenv("DB_USER", os.getenv("POSTGRES_USER", "postgres")),
+        "password": os.getenv(
+            "SUPABASE_DB_PASSWORD",
+            os.getenv("DB_PASSWORD", os.getenv("POSTGRES_PASSWORD", "")),
+        ),
+        "sslmode": os.getenv("DB_SSL_MODE", os.getenv("SUPABASE_DB_SSLMODE", "disable")),
+    }
 
 # Map dataset types to our enum
 TYPE_MAP = {
@@ -156,14 +167,44 @@ def simple_chunk(text: str, size: int = 1500, overlap: int = 200) -> List[str]:
         start = end - overlap if end < len(text) else len(text)
     return [c for c in chunks if len(c) > 50]  # Skip tiny chunks
 
+
+def normalize_docs(raw_data):
+    if isinstance(raw_data, list):
+        return raw_data
+
+    if isinstance(raw_data, dict):
+        for key in ("documents", "docs", "data", "items", "results"):
+            if key in raw_data and isinstance(raw_data[key], list):
+                return raw_data[key]
+
+    raise ValueError(
+        "Unsupported JSON format. Expected a list of documents or a dict containing one "
+        "of: documents/docs/data/items/results as a list."
+    )
+
+
 def main():
+    db_config = build_db_config()
+    data_path = Path(
+        os.getenv("LAW_DATA_FILE", str(ROOT_DIR / "data" / "uts_vlc_processed.json"))
+    )
+    load_limit = int(os.getenv("LOAD_LIMIT", "0"))
+
+    if not data_path.exists():
+        raise FileNotFoundError(
+            f"Data file not found: {data_path}. "
+            "Set LAW_DATA_FILE or place file at data/uts_vlc_processed.json"
+        )
+
     # Load processed data
-    with open("/home/admin_1/projects/legal-ai-agent/data/uts_vlc_processed.json", "r") as f:
-        docs = json.load(f)
+    with open(data_path, "r", encoding="utf-8") as f:
+        docs = normalize_docs(json.load(f))
+    if load_limit > 0:
+        docs = docs[:load_limit]
     
-    print(f"📥 Loading {len(docs)} documents into Supabase...")
+    print(f"📥 Loading {len(docs)} documents from {data_path}...")
     
-    conn = psycopg2.connect(**DB_CONFIG)
+    conn = psycopg2.connect(**db_config)
     conn.autocommit = True
     cur = conn.cursor()
     
@@ -191,7 +232,7 @@ def main():
                 INSERT INTO law_documents (id, title, law_number, law_type, issuer, 
                     effective_date, status, domains, full_text, source_site,
                     article_count, word_count)
-                VALUES (%s, %s, %s, %s, %s, %s, 'active', %s, %s, 'huggingface/UTS_VLC',
+                VALUES (%s, %s, %s, %s, %s, %s, 'active', %s::legal_domain[], %s, 'huggingface/UTS_VLC',
                     %s, %s)
             """, (
                 doc_id, title, law_number, doc_type, meta["issuer"],
@@ -211,7 +252,7 @@ def main():
             try:
                 cur.execute("""
                     INSERT INTO law_chunks (law_id, article, clause, title, content, domains)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s::legal_domain[])
                 """, (
                     doc_id, chunk["article"], chunk["clause"],
                     chunk["title"], chunk["content"], domains

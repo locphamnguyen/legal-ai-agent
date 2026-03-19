@@ -21,7 +21,8 @@ _search_laws = None
 _detect_domain = None
 _fetch_company_context = None
 
-CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
+_ANTHROPIC_BASE_URL = os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/")
+CLAUDE_API_URL = f"{_ANTHROPIC_BASE_URL}/v1/messages"
 
 
 def init_agent(get_db_fn, multi_query_search_fn, search_laws_fn, detect_domain_fn, fetch_company_context_fn):
@@ -227,7 +228,10 @@ Khi người dùng upload file trong chat (format [Người dùng đã upload fi
 def _get_claude_headers():
     """Build headers for Claude API"""
     oauth_token = os.getenv("CLAUDE_OAUTH_TOKEN", "")
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
+    # Hỗ trợ cả ANTHROPIC_API_KEY và ANTHROPIC_AUTH_TOKEN
+    api_key = os.getenv("ANTHROPIC_API_KEY", "") or os.getenv("ANTHROPIC_AUTH_TOKEN", "")
+    base_url = os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com")
+    is_custom_proxy = "anthropic.com" not in base_url  # aisieure.com, openrouter, v.v.
 
     headers = {
         "anthropic-version": "2023-06-01",
@@ -238,11 +242,19 @@ def _get_claude_headers():
         headers["Authorization"] = f"Bearer {oauth_token}"
         headers["anthropic-beta"] = "oauth-2025-04-20"
     elif api_key:
-        headers["x-api-key"] = api_key
+        if is_custom_proxy:
+            # Proxy thường dùng Authorization: Bearer
+            headers["Authorization"] = f"Bearer {api_key}"
+        else:
+            headers["x-api-key"] = api_key
     else:
         raise ValueError("No Claude API key or OAuth token configured")
 
     return headers
+
+
+# Lấy model mặc định từ env
+_DEFAULT_MODEL = os.getenv("ANTHROPIC_DEFAULT_SONNET_MODEL", "claude-sonnet-4.6")
 
 
 async def _call_claude_with_tools(messages: list, tools: list, system: str = AGENT_SYSTEM_PROMPT, max_tokens: int = 8192, model: str = "claude-sonnet-4-20250514") -> dict:

@@ -125,10 +125,10 @@ async def landing_page():
 DB_CONFIG = {
     "host": os.getenv("SUPABASE_DB_HOST", "localhost"),
     "port": int(os.getenv("SUPABASE_DB_PORT", "5432")),
-    "dbname": os.getenv("DB_NAME", "postgres"),
-    "user": os.getenv("DB_USER", "postgres"),
-    "password": os.getenv("SUPABASE_DB_PASSWORD", ""),
-    "sslmode": os.getenv("DB_SSL_MODE", "require"),
+    "dbname": os.getenv("POSTGRES_DB", os.getenv("DB_NAME", "postgres")),
+    "user": os.getenv("POSTGRES_USER", os.getenv("DB_USER", "postgres")),
+    "password": os.getenv("POSTGRES_PASSWORD", os.getenv("SUPABASE_DB_PASSWORD", "")),
+    "sslmode": os.getenv("DB_SSLMODE", os.getenv("DB_SSL_MODE", "disable")),  # disable cho local, require cho Supabase Cloud
 }
 
 @contextmanager
@@ -1040,7 +1040,7 @@ CÂU HỎI: {query.question}"""
         cur.execute("UPDATE companies SET used_quota = used_quota + 1 WHERE id = %s", (company["company_id"],))
         cur.execute("""
             INSERT INTO usage_logs (company_id, endpoint, agent_type, input_tokens, output_tokens, status_code)
-            VALUES (%s, '/v1/legal/ask', 'agent', %s, %s, 200)
+            VALUES (%s, '/v1/legal/ask', 'general', %s, %s, 200)
         """, (company["company_id"], result.get("input_tokens", 0), result.get("output_tokens", 0)))
         conn.commit()
     
@@ -1183,7 +1183,7 @@ CÂU HỎI: {query.question}"""
                             (company["company_id"],))
                 cur.execute("""
                     INSERT INTO usage_logs (company_id, endpoint, agent_type, input_tokens, output_tokens, status_code)
-                    VALUES (%s, '/v1/legal/ask-stream', 'agent', 0, 0, 200)
+                    VALUES (%s, '/v1/legal/ask-stream', 'general', 0, 0, 200)
                 """, (company["company_id"],))
                 conn.commit()
         except Exception as e:

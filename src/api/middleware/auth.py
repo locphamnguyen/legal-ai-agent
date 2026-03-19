@@ -23,10 +23,10 @@ REFRESH_TOKEN_EXPIRE_DAYS = 30
 DB_CONFIG = {
     "host": os.getenv("SUPABASE_DB_HOST", "localhost"),
     "port": int(os.getenv("SUPABASE_DB_PORT", "5432")),
-    "dbname": "postgres",
-    "user": "postgres",
-    "password": os.getenv("SUPABASE_DB_PASSWORD", ""),
-    "sslmode": "require"
+    "dbname": os.getenv("POSTGRES_DB", "postgres"),
+    "user": os.getenv("POSTGRES_USER", "postgres"),
+    "password": os.getenv("POSTGRES_PASSWORD", os.getenv("SUPABASE_DB_PASSWORD", "")),
+    "sslmode": os.getenv("DB_SSLMODE", "disable")  # "disable" cho local, "require" cho Supabase Cloud
 }
 
 @contextmanager

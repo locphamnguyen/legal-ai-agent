@@ -111,7 +111,7 @@ python3 scripts/test_auth.py
 
 ### Register New User
 ```bash
-curl -X POST http://localhost:8080/v1/auth/register \
+curl -X POST http://localhost:8085/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "email": "user@example.com",

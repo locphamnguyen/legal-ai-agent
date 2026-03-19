@@ -6,7 +6,7 @@ import requests
 import json
 import sys
 
-BASE_URL = "http://localhost:8080"
+BASE_URL = "http://localhost:8085"
 
 def test_register():
     """Test user registration"""
